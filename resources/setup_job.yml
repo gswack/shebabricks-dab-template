@@ -1,0 +1,16 @@
+resources:
+  jobs:
+    uc_setup:
+      name: uc-setup-${var.env}
+      tags:
+        env: ${var.env}
+        domain: ${var.domain}
+        cost_center: ${var.cost_center}
+      tasks:
+        - task_key: create_catalog_and_schemas
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/setup_uc.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
