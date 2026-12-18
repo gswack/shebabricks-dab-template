@@ -23,6 +23,10 @@ variables:
   analyst_group:
     description: Account-level group for data analysts
     default: data_analysts
+  warehouse_id:
+    description: SQL warehouse used by SQL tasks
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
 
 targets:
   dev:
