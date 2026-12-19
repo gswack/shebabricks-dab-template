@@ -1,0 +1,60 @@
+resources:
+  jobs:
+    medallion:
+      name: medallion-${var.env}
+      tags:
+        env: ${var.env}
+        domain: ${var.domain}
+        cost_center: ${var.cost_center}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "3"
+      tasks:
+        - task_key: copy_csv
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/pipeline/copy_csv.py
+            parameters:
+              - ${workspace.file_path}
+              - ${var.catalog_name}
+        - task_key: bronze
+          depends_on:
+            - task_key: copy_csv
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+              domain: ${var.domain}
+        - task_key: silver
+          depends_on:
+            - task_key: bronze
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+        - task_key: gold
+          depends_on:
+            - task_key: silver
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/gold.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+              domain: ${var.domain}
+              cost_center: ${var.cost_center}
+        - task_key: checks
+          depends_on:
+            - task_key: gold
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/checks.sql
+            parameters:
+              catalog_name: ${var.catalog_name}

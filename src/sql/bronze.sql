@@ -1,0 +1,1 @@
+EXECUTE IMMEDIATE 'CREATE OR REPLACE TABLE `' || :catalog_name || '`.bronze.sample_visits AS SELECT *, current_timestamp() AS _ingested_at, "' || :env || '" AS _env, "' || :domain || '" AS _domain FROM read_files("/Volumes/' || :catalog_name || '/bronze/raw_files/sample_visits.csv", format => "csv", header => true, inferColumnTypes => false)';
