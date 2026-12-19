@@ -11,13 +11,69 @@ resources:
           spec:
             environment_version: "3"
       tasks:
+        - task_key: create_catalog_and_schemas
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/setup_uc.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+
+        - task_key: apply_grants
+          depends_on:
+            - task_key: create_catalog_and_schemas
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/grants_${var.env}.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+              engineer_group: ${var.engineer_group}
+              analyst_group: ${var.analyst_group}
+
+        - task_key: verify_grants
+          depends_on:
+            - task_key: apply_grants
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/governance/verify_grants.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+
+        - task_key: apply_tags
+          depends_on:
+            - task_key: create_catalog_and_schemas
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/apply_tags.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+              domain: ${var.domain}
+              cost_center: ${var.cost_center}
+
+        - task_key: verify_tags
+          depends_on:
+            - task_key: apply_tags
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/governance/verify_tags.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+
         - task_key: copy_csv
+          depends_on:
+            - task_key: create_catalog_and_schemas
           environment_key: default
           spark_python_task:
             python_file: ../src/pipeline/copy_csv.py
             parameters:
               - ${workspace.file_path}
               - ${var.catalog_name}
+
         - task_key: bronze
           depends_on:
             - task_key: copy_csv
@@ -29,6 +85,7 @@ resources:
               catalog_name: ${var.catalog_name}
               env: ${var.env}
               domain: ${var.domain}
+
         - task_key: silver
           depends_on:
             - task_key: bronze
@@ -38,6 +95,7 @@ resources:
               path: ../src/sql/silver.sql
             parameters:
               catalog_name: ${var.catalog_name}
+
         - task_key: gold
           depends_on:
             - task_key: silver
@@ -49,6 +107,7 @@ resources:
               catalog_name: ${var.catalog_name}
               domain: ${var.domain}
               cost_center: ${var.cost_center}
+
         - task_key: checks
           depends_on:
             - task_key: gold
@@ -58,6 +117,7 @@ resources:
               path: ../src/sql/checks.sql
             parameters:
               catalog_name: ${var.catalog_name}
+
         - task_key: tag_tables
           depends_on:
             - task_key: gold
