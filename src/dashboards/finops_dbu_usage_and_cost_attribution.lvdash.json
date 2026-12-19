@@ -1,0 +1,297 @@
+{
+  "datasets": [
+    {
+      "displayName": "Monthly Database Usage Summary",
+      "name": "adaaeb17",
+      "queryLines": [
+        "SELECT SUM(usage_quantity) AS total_dbus\r\n",
+        "FROM system.billing.usage\r\n",
+        "WHERE usage_date >= date_sub(current_date(), 30)"
+      ]
+    },
+    {
+      "displayName": "Monthly Product Usage Summary Report",
+      "name": "f1181702",
+      "queryLines": [
+        "SELECT usage_date, sku_name, SUM(usage_quantity) AS dbus\r\n",
+        "FROM system.billing.usage\r\n",
+        "WHERE usage_date >= date_sub(current_date(), 30)\r\n",
+        "GROUP BY usage_date, sku_name\r\n",
+        "ORDER BY usage_date"
+      ]
+    },
+    {
+      "displayName": "Usage Insights by Environment and Domain",
+      "name": "e165f7cf",
+      "queryLines": [
+        "SELECT\r\n",
+        "  custom_tags['env']         AS env,\r\n",
+        "  custom_tags['domain']      AS domain,\r\n",
+        "  custom_tags['cost_center'] AS cost_center,\r\n",
+        "  SUM(usage_quantity)        AS dbus\r\n",
+        "FROM system.billing.usage\r\n",
+        "WHERE custom_tags['cost_center'] IS NOT NULL\r\n",
+        "GROUP BY custom_tags['env'], custom_tags['domain'], custom_tags['cost_center']"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "displayName": "FinOps",
+      "layout": [
+        {
+          "position": {
+            "height": 5,
+            "width": 6,
+            "x": 0,
+            "y": 0
+          },
+          "widget": {
+            "name": "total-dbus-last-30-days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "adaaeb17",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "SUM(`total_dbus`)",
+                      "name": "sum(total_dbus)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_dbus)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  }
+                }
+              },
+              "frame": {
+                "showDescription": false,
+                "showTitle": true,
+                "title": {
+                  "fields": [],
+                  "value": "Total DBUs (Last 30 Days)"
+                }
+              },
+              "version": 2,
+              "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 12,
+            "x": 0,
+            "y": 5
+          },
+          "widget": {
+            "name": "dbu-usage-by-sku-over-time-1",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f1181702",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`sku_name`",
+                      "name": "sku_name"
+                    },
+                    {
+                      "expression": "`usage_date`",
+                      "name": "usage_date"
+                    },
+                    {
+                      "expression": "`dbus`",
+                      "name": "dbus"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "frame_description_q_dashboards/01f1fbac46591169a18975cd20fae713/datasets/01f1fbac56501a78be5f623666ff23bc",
+                "query": {
+                  "datasetName": "adaaeb17",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "COUNT(`*`)",
+                      "name": "ref1"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "color": {
+                  "fieldName": "sku_name",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "x": {
+                  "fieldName": "usage_date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "dbus",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "description": {
+                  "fields": [
+                    {
+                      "fieldName": "ref1",
+                      "queryName": "frame_description_q_dashboards/01f1fbac46591169a18975cd20fae713/datasets/01f1fbac56501a78be5f623666ff23bc"
+                    }
+                  ],
+                  "value": "{{ field:ref1 }} "
+                },
+                "showDescription": false,
+                "showTitle": true,
+                "title": {
+                  "fields": [],
+                  "value": "DBU Usage by SKU Over Time"
+                }
+              },
+              "mark": {
+                "colors": [
+                  {
+                    "position": 1,
+                    "themeColorType": "visualizationColors"
+                  }
+                ]
+              },
+              "version": 3,
+              "widgetType": "bar"
+            },
+            "variables": []
+          }
+        },
+        {
+          "position": {
+            "height": 5,
+            "width": 6,
+            "x": 6,
+            "y": 0
+          },
+          "widget": {
+            "name": "dbu-usage-cost-center-environment",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "e165f7cf",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`env`",
+                      "name": "env"
+                    },
+                    {
+                      "expression": "`cost_center`",
+                      "name": "cost_center"
+                    },
+                    {
+                      "expression": "`dbus`",
+                      "name": "dbus"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "annotations": [
+                {
+                  "encodings": {
+                    "type": "aggregate",
+                    "y": {
+                      "total": {
+                        "fn": "avg"
+                      }
+                    }
+                  },
+                  "type": "horizontal-line"
+                }
+              ],
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "color": {
+                  "fieldName": "env",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "extra": [
+                  {
+                    "fieldName": "cost_center"
+                  }
+                ],
+                "label": {
+                  "show": true
+                },
+                "x": {
+                  "fieldName": "cost_center",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "dbus",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "fields": [],
+                  "value": "DBU Usage by Cost Center and Environment"
+                }
+              },
+              "version": 3,
+              "widgetType": "bar"
+            }
+          }
+        }
+      ],
+      "layoutVersion": "GRID_V1",
+      "name": "82980ace",
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ],
+  "uiSettings": {
+    "applyModeEnabled": false,
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+resources:
+  dashboards:
+    finops_dbu_usage_and_cost_attribution:
+      display_name: "FinOps: DBU usage and cost attribution"
+      warehouse_id: ${var.warehouse_id}
+      file_path: ../src/dashboards/finops_dbu_usage_and_cost_attribution.lvdash.json
