@@ -58,3 +58,15 @@ resources:
               path: ../src/sql/checks.sql
             parameters:
               catalog_name: ${var.catalog_name}
+        - task_key: tag_tables
+          depends_on:
+            - task_key: gold
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/tag_tables.sql
+            parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+              domain: ${var.domain}
+              cost_center: ${var.cost_center}
