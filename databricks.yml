@@ -6,6 +6,10 @@ bundle:
 include:
   - resources/*.yml
 
+sync:
+  exclude:
+    - "*.lvdash.json"
+
 variables:
   env:
     description: Deployment environment (dev or prod)
