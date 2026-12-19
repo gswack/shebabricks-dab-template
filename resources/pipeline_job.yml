@@ -70,3 +70,18 @@ resources:
               env: ${var.env}
               domain: ${var.domain}
               cost_center: ${var.cost_center}
+
+        - task_key: finops_telemetry
+          depends_on:
+            - task_key: checks
+            - task_key: tag_tables
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/pipeline/finops_telemetry.py
+            parameters:
+              - "{{job.run_id}}"
+              - ${var.env}
+              - ${var.domain}
+              - ${var.cost_center}
+              - ${var.catalog_name}
+              - "{{job.start_time.iso_datetime}}"
