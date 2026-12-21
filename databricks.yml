@@ -1,6 +1,6 @@
 bundle:
   name: shebabricks-dab-template
-  engine: direct                          # required for catalogs/schemas/grants as resources
+  engine: direct                          # deploy without Terraform (Terraform failed in the CI)
   databricks_cli_version: ">=0.287.0"     # fails fast on an older CLI
 
 include:
@@ -22,10 +22,10 @@ variables:
     description: Cost center, used for tags and cost attribution
     default: CC-100
   engineer_group:
-    description: Account-level group for data engineers
+    description: Group for data engineers
     default: data_engineers
   analyst_group:
-    description: Account-level group for data analysts
+    description: Group for data analysts
     default: data_analysts
   warehouse_id:
     description: SQL warehouse used by SQL tasks
