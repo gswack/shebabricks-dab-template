@@ -9,8 +9,7 @@ CSV → Volume → Bronze → Silver → Gold → checks / telemetry.
 ## Databricks Setup
 Requires the Databricks CLI >= 0.287 (CI uses 1.32.0).
 
-The assignment's single manual precondition is the deployment service principal (SP).
-Groups are also manual, as a documented fallback.
+The only manual preconditions are the deployment SP and the two groups
 
 The setup assumes a fresh workspace. If sheba_sandbox_dev already exists and is owned by a different service principal, 
 deploy with a different catalog name (--var="catalog_name=<name>") or transfer ownership first.
@@ -37,7 +36,7 @@ deploy with a different catalog name (--var="catalog_name=<name>") or transfer o
    databricks bundle deploy -t dev
    databricks bundle run medallion -t dev
    ```
-   Expected: all tasks succeed, and the `checks` task returns 60 / 55 / 55 / 0.
+   Expected: all 12 tasks succeed (green), and the `checks` task returns 60 / 55 / 55 / 0.
 
 **Prod**: `databricks bundle deploy -t prod` only deploys; CI never runs the job in prod.
 The job was run once manually (`databricks bundle run medallion -t prod`), which created
