@@ -12,6 +12,9 @@ Requires the Databricks CLI >= 0.287 (CI uses 1.32.0).
 The assignment's single manual precondition is the deployment service principal (SP).
 Groups are also manual, as a documented fallback.
 
+The setup assumes a fresh workspace. If sheba_sandbox_dev already exists and is owned by a different service principal, 
+deploy with a different catalog name (--var="catalog_name=<name>") or transfer ownership first.
+
 1. **Service principal.** Settings → Identity and access → Service principals → Manage → Add service principal.
    - Entitlements: Databricks SQL, Workspace access, Consumer access.
    - Leave Admin access unchecked.
@@ -86,9 +89,8 @@ attribution possible in `system.billing.usage`. `verify_tags.sql` lists all tags
   Terraform, whose download failed. CI is pinned to 1.32.0.
 - **sqlfluff layout rules are disabled** because several files build statements
   dynamically with `EXECUTE IMMEDIATE`.
-- **No account-level APIs (evidence):** the workspace menu has no 'Manage account' or 'Account console' entry, and the Free Edition limitations page lists no account console, account-level APIs, or SCIM support. 
-  ([link](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations))
-  Account-level groups created through SCIM therefore can't be automated here.
+- **No account-level APIs (evidence):** the workspace menu has no 'Manage account' or 'Account console' entry, and the Free Edition limitations page lists no account console, account-level APIs, or SCIM support ([link](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)).
+Account-level groups created through SCIM therefore can't be automated here.
 
 ## FinOps 
 - **Real billing:** `system.billing.usage` holds DBUs by SKU, and job tags appear in
