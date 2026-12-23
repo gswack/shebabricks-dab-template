@@ -30,7 +30,7 @@ jobs:
       - name: Lint Python and SQL
         run: |
           uv pip install --system -r requirements-dev.txt
-          ruff check src
+          ruff check src scripts
           sqlfluff lint src 
       - uses: databricks/setup-cli@main
         with:
@@ -47,6 +47,14 @@ jobs:
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v5
+      - name: Bootstrap account groups
+        run: |
+          uv pip install --system databricks-sdk
+          python scripts/create_groups.py
       - uses: databricks/setup-cli@main
         with:
           version: 1.32.0
@@ -62,6 +70,14 @@ jobs:
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v5
+      - name: Bootstrap account groups
+        run: |
+          uv pip install --system databricks-sdk
+          python scripts/create_groups.py
       - uses: databricks/setup-cli@main
         with:
           version: 1.32.0
