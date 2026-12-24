@@ -15,8 +15,10 @@ The setup assumes a fresh workspace. If sheba_sandbox_dev already exists and is 
 deploy with a different catalog name (--var="catalog_name=<name>") or transfer ownership first.
 
 1. **Service principal.** Settings → Identity and access → Service principals → Manage → Add service principal.
-   - Entitlements: Databricks SQL, Workspace access, Consumer access.
-   - Leave Admin access unchecked.
+   - Entitlements: check (reason for access explained in SECURITY.md)
+	* Admin access
+	* Databricks SQL access
+	* Workspace access
    - Generate an OAuth secret with scope `all-apis`. Store the client ID and secret in a password manager or an uncommitted local file.
 
 2. **Metastore privilege.** In the SQL editor, as your own user:
@@ -24,14 +26,12 @@ deploy with a different catalog name (--var="catalog_name=<name>") or transfer o
    GRANT CREATE CATALOG ON METASTORE TO `<sp-application-id>`;
    ```
    `<sp-application-id>` is found on the service principal's page.
-3. **Groups.** Settings → Identity and access → Groups: create `data_engineers`
-   and `data_analysts`, and add yourself to `data_engineers` to browse the data.
-4. **SQL warehouse.** The bundle looks up a warehouse named `Serverless Starter Warehouse`.
+3. **SQL warehouse.** The bundle looks up a warehouse named `Serverless Starter Warehouse`.
    If your warehouse has a different name, change the lookup value in `databricks.yml`.
-5. **GitHub secrets.** `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`.
-6. **Local auth.** Export the same three variables as environment variables, or
+4. **GitHub secrets.** `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`.
+5. **Local auth.** Export the same three variables as environment variables, or
    configure a CLI profile with the service principal's credentials.
-7. **Deploy and run.** 
+6. **Deploy and run.** 
    ```bash
    databricks bundle deploy -t dev
    databricks bundle run medallion -t dev
