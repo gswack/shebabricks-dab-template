@@ -158,6 +158,8 @@ shebabricks-dab-template/
 │   ├── finops_dbu_usage_and_cost_attribution.dashboard.yml
 │   └── pipeline_job.yml
 ├── ruff.toml
+├── scripts
+│   └── create_groups.py
 └── src
     ├── dashboards
     │   └── finops_dbu_usage_and_cost_attribution.lvdash.json
@@ -179,5 +181,4 @@ shebabricks-dab-template/
         ├── setup_uc.sql
         ├── silver.sql
         └── tag_tables.sql
-
 ```

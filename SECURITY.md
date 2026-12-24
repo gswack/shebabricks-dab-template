@@ -2,46 +2,48 @@
 
 ## If the deployment service principal's secret leaks
 
-Whoever has the secret can do everything the SP can do. The SP created, and so
-owns, both catalogs (dev and prod). With that they could read all the data in
-them, change who has access (including granting themselves or others access to
-the bronze and silver layers), and drop schemas and tables. The SP also has
-CREATE CATALOG on the metastore, so they could create more catalogs, and they
-could run jobs and queries on the warehouse, which uses up DBUs. The data is
-sample data, not real patients, so the real damage here would be a
-governance failure, not a privacy breach.
+The SP is a workspace **admin** (required: it creates the two groups and assigns
+them to the workspace before deploy, and those calls need an account or
+workspace admin). So a holder of the secret could:
 
-What limits it: the SP is not a workspace admin and has no account roles, so it
-cannot manage users, groups or other service principals. I did not grant it any
-external locations, storage credentials, connections or Delta Sharing rights, so
-as far as I know it has no path to S3 or to sharing data with outside parties.
-Anything it runs executes with its own privileges only.
+- create users, groups and service principals (including a backdoor SP), and
+  read all workspace content
+- read, re-grant or drop anything in the dev and prod catalogs it owns, and
+  create more catalogs (it has CREATE CATALOG on the metastore)
+- burn DBUs on jobs and warehouse queries
+- use the metastore privileges held by workspace admins: verified via
+  `SHOW GRANTS ON METASTORE`, these include CREATE SHARE, CREATE RECIPIENT and
+  CREATE EXTERNAL LOCATION, so sharing tables to an outside recipient (data
+  exfiltration) is a plausible path, though I did not test whether Delta
+  Sharing works in Free Edition.
 
-## What I did about it
+The data is synthetic, so the real damage is a governance failure, not a
+privacy breach.
 
-- The SP is not a workspace admin and only has the entitlements it needs.
-- The secret is only in GitHub Actions secrets and in a local file that is not
-  committed. The repo contains no credentials.
-- The prod deploy is a manual workflow and never runs the job. This only
-  protects against mistakes: someone holding the secret could still deploy prod.
-- The SP is used only for deployment, so rotating or deleting the secret does
-  not affect any human user. It does break the CI and prod deploys until the
-  GitHub secrets are updated.
+## Mitigation
 
-## What I considered and did not do
+- The SP is used only for deployment, so the secret is rotatable without
+  affecting any human user; it lives only in GitHub secrets and an uncommitted
+  local file, never in the repo.
+- It is a workspace admin, not an account admin, it cannot manage other
+  workspaces or account configuration.
+- No cloud credentials exist in the workspace, so an external location would
+  need the attacker's own IAM role or key.
+- Everything the pipeline creates is rebuildable from the repo, so damage is
+  recoverable by rotating the secret and re-deploying.
 
-- **A separate SP per environment.** It would stop a dev leak from touching prod,
-  but the assignment asks for one deployment SP, so I kept one.
-- **A narrower OAuth scope.** I kept `all-apis`, because deploying uses many
-  APIs (jobs, workspace files, Unity Catalog). I did not test narrower scopes.
-- **Revoking CREATE CATALOG after setup.** It would close the "create more
-  catalogs" path, but the job creates the catalog, so a reviewer's
-  from-scratch run would fail.
+## Considered and rejected
+
+- **A narrower OAuth scope:** kept `all-apis`, since deployment uses jobs,
+  workspace, Unity Catalog and account SCIM APIs; I did not test narrower.
+- **Revoking CREATE CATALOG after setup:** would close catalog proliferation,
+  but the job itself creates the catalog, so a reviewer's from-scratch run fails.
+- **Group-manager role instead of admin:** does not work, the
+  workspace-assignment call still requires an admin, so admin is the minimum
+  that makes the automation possible.
 
 ## Open risk
 
-The PR check runs with the SP's secrets, so anyone who can open a pull request
-from a branch in this repository could change the workflow and run code with
-the SP's credentials. I did not set up branch protection, required reviews or
-GitHub environments with approvals. In a real project I would, and I would
-also pin databricks/setup-cli to a release or commit SHA.
+PR checks run with the SP's (admin) secrets and I did not set up branch
+protection or required reviews. The highest-value remaining mitigation if this
+were a real project.
