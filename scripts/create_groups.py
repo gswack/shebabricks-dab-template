@@ -1,4 +1,3 @@
-
 """Bootstrap the account-level groups the bundle expects, before deploy.
 
 - Account-level groups only, via the Account Groups API on the workspace
