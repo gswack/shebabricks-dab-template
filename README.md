@@ -9,17 +9,35 @@ CSV → Volume → Bronze → Silver → Gold → checks / telemetry.
 ## Databricks Setup
 Requires the Databricks CLI >= 0.287 (CI uses 1.32.0).
 
-The only manual preconditions are the deployment SP and the two groups
+The only manual preconditions is the deployment SP. 
+The two groups are created automatically by scripts/create_groups.py before deploy 
+(account-level, allowlisted, idempotent).
 
 The setup assumes a fresh workspace. If sheba_sandbox_dev already exists and is owned by a different service principal, 
 deploy with a different catalog name (--var="catalog_name=<name>") or transfer ownership first.
 
 1. **Service principal.** Settings → Identity and access → Service principals → Manage → Add service principal.
-   - Entitlements: check (reason for access explained in SECURITY.md)
-	* Admin access
-	* Databricks SQL access
-	* Workspace access
-   - Generate an OAuth secret with scope `all-apis`. Store the client ID and secret in a password manager or an uncommitted local file.
+   - Entitlements:  check all three below. Each was added in response to a concrete
+     GitHub Actions failure. The full security reasoning is in SECURITY.md.
+     * **Workspace access:** the bundle deploy and job APIs are disabled without it. CI
+       first failed with: `This API is disabled for users without the workspace-consume
+       or workspace-access entitlements.` Of the two entitlements the error offers,
+       workspace access is the one a deployment identity actually needs (it owns deployed
+       workspace files); workspace-consume only covers consuming content shared by others.
+     * **Databricks SQL access:** the job's SQL tasks run on the serverless warehouse.
+       CI then failed with: `This API is disabled for users without the databricks-sql-access
+       or workspace-consume entitlements.` The SQL entitlement is the narrower, purpose-fit
+       choice for a pipeline that only runs SQL.
+     * **Admin access:** `scripts/create_groups.py` creates the two account-level groups
+       and assigns them to the workspace before deploy; both calls require an account or
+       workspace admin. CI failed with: `PERMISSION_DENIED: Requesting user '***' must be
+       an account admin or workspace admin to create an account group.` This is the one
+       deliberate trade-off: least privilege would keep admin off, but then group
+       automation is impossible and the assignment requires a manual admin step
+       (documented in SECURITY.md, including the blast radius and mitigations).
+
+   - Generate an OAuth secret with scope `all-apis`. Store the client ID and secret in a password 
+     manager or an uncommitted local file.
 
 2. **Metastore privilege.** In the SQL editor, as your own user:
    ```sql
@@ -69,16 +87,18 @@ The job carries the same env/domain/cost_center tags, which is what makes cost
 attribution possible in `system.billing.usage`. `verify_tags.sql` lists all tags.
 
 ## Design 
-- **One job.** `medallion` builds everything from scratch (catalog, grants,
+- **One job:** `medallion` builds everything from scratch (catalog, grants,
   tags, pipeline, checks, telemetry), so one deploy and one run reproduce the environment.
-- **Catalogs, schemas and grants are created by idempotent SQL tasks**, not bundle
+- **Catalogs, schemas and grants are created by idempotent SQL tasks:** not bundle
   resources. The bundle's catalog resource failed on Free Edition with "Metastore
   storage root URL does not exist" (Default Storage). Trade-off: these objects are
   not tracked in bundle state, so there is no drift detection.
-- **Groups are created manually.** Free Edition has no account console or
-  account-level APIs, so the SCIM automation isn't possible. I verified that the
-  manual groups can receive Unity Catalog grants.
-- **Deduplication uses the business key.** The CSV's two duplicates (V059, V060)
+- **Groups are created by a pre-deploy script:** Free Edition has no account console, 
+  but the Account Groups API is reachable through the workspace host 
+  (/api/2.0/account/scim/v2/Groups); creating groups and assigning them to the workspace 
+  requires an account or workspace admin, which is why the deployment SP carries the admin 
+  entitlement.
+- **Deduplication uses the business key:** The CSV's two duplicates (V059, V060)
   differ from V013 and V027 only in `visit_id`, so deduplicating on `visit_id`
   left 57 rows. Silver deduplicates on (patient_id, department, visit_date,
   status, domain, cost_center), giving 55.
@@ -86,10 +106,8 @@ attribution possible in `system.billing.usage`. `verify_tags.sql` lists all tags
   `CREATE OR REPLACE TABLE`, so re-runs keep the counts at 60/55/55.
 - **CLI pin:** CI on 0.287.0 didn't recognize `bundle.engine` and fell back to
   Terraform, whose download failed. CI is pinned to 1.32.0.
-- **sqlfluff layout rules are disabled** because several files build statements
+- **sqlfluff layout rules are disabled:** because several files build statements
   dynamically with `EXECUTE IMMEDIATE`.
-- **No account-level APIs (evidence):** the workspace menu has no 'Manage account' or 'Account console' entry, and the Free Edition limitations page lists no account console, account-level APIs, or SCIM support ([link](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)).
-Account-level groups created through SCIM therefore can't be automated here.
 
 ## FinOps 
 - **Real billing:** `system.billing.usage` holds DBUs by SKU, and job tags appear in
