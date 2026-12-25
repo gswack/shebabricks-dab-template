@@ -9,15 +9,16 @@ CSV → Volume → Bronze → Silver → Gold → checks / telemetry.
 ## Databricks Setup
 Requires the Databricks CLI >= 0.287 (CI uses 1.32.0).
 
-The only manual preconditions is the deployment SP. 
+The only manual precondition is the deployment SP. 
 The two groups are created automatically by scripts/create_groups.py before deploy 
 (account-level, allowlisted, idempotent).
 
 The setup assumes a fresh workspace. If sheba_sandbox_dev already exists and is owned by a different service principal, 
 deploy with a different catalog name (--var="catalog_name=<name>") or transfer ownership first.
+Bundle variables are deployment-time: pass --var on bundle deploy, not bundle run, as a run always uses the values baked into the deployed job.
 
 1. **Service principal.** Settings → Identity and access → Service principals → Manage → Add service principal.
-   - Entitlements:  check all three below. Each was added in response to a concrete
+   - Entitlements: check all three below. Each was added in response to a concrete
      GitHub Actions failure. The full security reasoning is in SECURITY.md.
      * **Workspace access:** the bundle deploy and job APIs are disabled without it. CI
        first failed with: `This API is disabled for users without the workspace-consume
@@ -54,7 +55,8 @@ deploy with a different catalog name (--var="catalog_name=<name>") or transfer o
    databricks bundle deploy -t dev
    databricks bundle run medallion -t dev
    ```
-   Expected: all 12 tasks succeed (green), and the `checks` task returns 60 / 55 / 55 / 0.
+   Expected: all 13 tasks succeed (green), the `checks` task returns 60 / 55 / 55 / 0,
+   and validate_tags reports "Tag validation passed: catalog, 3 schemas, 4 tables all correctly tagged."
 
 **Prod**: `databricks bundle deploy -t prod` only deploys; CI never runs the job in prod.
 The job was run once manually (`databricks bundle run medallion -t prod`), which created
@@ -74,7 +76,7 @@ To see the grants, open the verify_grants task output in the job run.
 ## Tagging Strategy 
 Four plain Unity Catalog tags are applied to the catalog, all three schemas
 (`apply_tags.sql`) and all tables (`tag_tables.sql`, re-applied on every run
-because the tables are recreated):
+because the tables are recreated; the telemetry table is tagged by `finops_telemetry.py` itself, since it is created after `tag_tables` runs).
 
 | Tag | Value |
 |---|---|
@@ -84,7 +86,10 @@ because the tables are recreated):
 | `data_classification` | `restricted` for the catalog, bronze and silver (patient-level data); `internal` for gold (aggregates only) |
 
 The job carries the same env/domain/cost_center tags, which is what makes cost
-attribution possible in `system.billing.usage`. `verify_tags.sql` lists all tags.
+attribution possible in `system.billing.usage`. 
+`verify_tags.sql` lists all tags for review, and `src/governance/validate_tags.py` 
+enforces the policy: it runs as the job's final task and fails the run if any object is missing, 
+extra, or mis-tagged.
 
 ## Design 
 - **One job:** `medallion` builds everything from scratch (catalog, grants,
@@ -114,7 +119,7 @@ attribution possible in `system.billing.usage`. `verify_tags.sql` lists all tags
   `custom_tags`. The bundled dashboard shows total DBUs, DBUs by SKU over time,
   and DBUs by cost center and environment. Billing data lags by about a day and
   has no per-run detail.
-- **Simulated telemetry:** the last task appends one row per run to
+- **Simulated telemetry:** the finops_telemetry task appends one row per run to
   `gold.finops_telemetry` (run_id, target_env, domain, cost_center,
   duration_seconds, rows_processed, simulated_dbu_cost), with
   `simulated_dbu_cost = duration_seconds / 3600 × 4` (an assumed 4 DBU/hour).
@@ -136,8 +141,8 @@ Workflow: `.github/workflows/ci_cd.yml` (Databricks CLI pinned to 1.32.0).
 | Trigger | What runs |
 |---|---|
 | Pull request | Lint (ruff, sqlfluff) and `databricks bundle validate -t dev` |
-| Push to `main` | `bundle deploy -t dev`, then `bundle run medallion -t dev` |
-| Manual (`workflow_dispatch`) | `bundle deploy -t prod` only. It does not run the job. |
+| Push to `main` | `python scripts/create_groups.py`, then `bundle deploy -t dev`, then `bundle run medallion -t dev` |
+| Manual (`workflow_dispatch`) | `python scripts/create_groups.py`, then `bundle deploy -t prod` only. It does not run the job. |
 
 Auth uses the GitHub secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET`.
 
@@ -166,6 +171,7 @@ shebabricks-dab-template/
     ├── data
     │   └── sample_visits.csv
     ├── governance
+    │   ├── validate_tags.py
     │   ├── verify_grants.sql
     │   └── verify_tags.sql
     ├── pipeline
