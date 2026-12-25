@@ -145,3 +145,15 @@ resources:
               - ${var.cost_center}
               - ${var.catalog_name}
               - "{{job.start_time.iso_datetime}}"
+
+        - task_key: validate_tags
+          depends_on:
+            - task_key: finops_telemetry
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/governance/validate_tags.py
+            parameters:
+              - ${var.catalog_name}
+              - ${var.env}
+              - ${var.domain}
+              - ${var.cost_center}
