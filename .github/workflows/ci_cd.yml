@@ -30,7 +30,7 @@ jobs:
       - name: Lint Python and SQL
         run: |
           uv pip install --system -r requirements-dev.txt
-          ruff check src
+          ruff check src scripts
           sqlfluff lint src 
       - uses: databricks/setup-cli@main
         with:

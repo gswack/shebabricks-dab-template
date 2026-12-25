@@ -9,8 +9,10 @@ import re
 import sys
 from collections import defaultdict
 
+from pyspark.sql import SparkSession
 
 catalog, env, domain, cost_center = sys.argv[1:5]
+spark = SparkSession.builder.getOrCreate()
 
 if not re.fullmatch(r"[A-Za-z0-9_]+", catalog):
     print(f"tag validation FAILED: invalid catalog name {catalog!r}")
