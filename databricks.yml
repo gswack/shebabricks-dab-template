@@ -31,6 +31,9 @@ variables:
     description: SQL warehouse used by SQL tasks
     lookup:
       warehouse: "Serverless Starter Warehouse"
+  alert_email:
+    description: Email address subscribed to the FinOps cost alert
+    default: swack.gabe@gmail.com
 
 targets:
   dev:
