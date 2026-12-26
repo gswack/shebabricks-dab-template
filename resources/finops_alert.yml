@@ -14,7 +14,9 @@ resources:
         comparison_operator: "GREATER_THAN"
         source:
           name: cost
-        threshold: 0.25
+        threshold: 
+          value: 
+            double_value: 0.25
         empty_result_state: "OK"               # no runs in 24h is not an error
         notification:
           subscriptions:
