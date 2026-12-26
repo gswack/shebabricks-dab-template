@@ -4,20 +4,21 @@
 A Declarative Automation Bundle for Databricks Free Edition that provisions Unity Catalog governance, 
 runs a bronze/silver/gold pipeline on the sample CSV, and records FinOps telemetry.
 
-CSV → Volume → Bronze → Silver → Gold → checks / telemetry.
+CSV → Volume → Bronze → Silver → Gold → checks / telemetry / tag validation.
 
 ## Databricks Setup
 Requires the Databricks CLI >= 0.287 (CI uses 1.32.0).
 
 The only manual precondition is the deployment SP. 
-The two groups are created automatically by scripts/create_groups.py before deploy 
-(account-level, allowlisted, idempotent).
+No metastore grant is needed: the SP is a workspace admin (below), and workspace admins already hold CREATE CATALOG on the metastore, confirmed by a fresh-workspace acceptance test.
+The two groups are created before deploy by scripts/create_groups.py (account-level, allowlisted, idempotent; CI runs it automatically, and locally described in step 5).
 
 The setup assumes a fresh workspace. If sheba_sandbox_dev already exists and is owned by a different service principal, 
 deploy with a different catalog name (--var="catalog_name=<name>") or transfer ownership first.
 Bundle variables are deployment-time: pass --var on bundle deploy, not bundle run, as a run always uses the values baked into the deployed job.
 
 1. **Service principal.** Settings → Identity and access → Service principals → Manage → Add service principal.
+     Enter a service principal name of your choice and check the following entitlements
    - Entitlements: check all three below. Each was added in response to a concrete
      GitHub Actions failure. The full security reasoning is in SECURITY.md.
      * **Workspace access:** the bundle deploy and job APIs are disabled without it. CI
@@ -37,21 +38,32 @@ Bundle variables are deployment-time: pass --var on bundle deploy, not bundle ru
        automation is impossible and the assignment requires a manual admin step
        (documented in SECURITY.md, including the blast radius and mitigations).
 
-   - Generate an OAuth secret with scope `all-apis`. Store the client ID and secret in a password 
-     manager or an uncommitted local file.
+   - Generate an OAuth secret with scope `all-apis`:
+     In the SP details window, click on the Secrets tab and click Generate secret.
+     Select number of days under Lifetime (e.g. 30), click the Add scope menu and enter `all-apis`.
+     Check the checkbox and click Generate.
+     Store the client ID and secret in a password manager or an uncommitted local file.
 
-2. **Metastore privilege.** In the SQL editor, as your own user:
-   ```sql
-   GRANT CREATE CATALOG ON METASTORE TO `<sp-application-id>`;
-   ```
-   `<sp-application-id>` is found on the service principal's page.
-3. **SQL warehouse.** The bundle looks up a warehouse named `Serverless Starter Warehouse`.
+2. **SQL warehouse.** The bundle looks up a warehouse named `Serverless Starter Warehouse`.
    If your warehouse has a different name, change the lookup value in `databricks.yml`.
-4. **GitHub secrets.** `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`.
-5. **Local auth.** Export the same three variables as environment variables, or
-   configure a CLI profile with the service principal's credentials.
-6. **Deploy and run.** 
+3. **GitHub secrets.** (only needed for the GitHub Actions workflows) 
+   `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`.
+4. **Get the code and authenticate locally.** Clone the repository, export the
+   same three variables as environment variables (or configure a CLI profile with
+   the service principal's credentials), and confirm the CLI resolves to your
+   workspace host:
    ```bash
+   git clone <repository-url>
+   cd shebabricks-dab-template
+   export DATABRICKS_HOST="https://<your-workspace-host>"  # Example: `https://dbc-3ed174bc-62b7.cloud.databricks.com/`
+   export DATABRICKS_CLIENT_ID="<sp-application-id>"
+   export DATABRICKS_CLIENT_SECRET="<secret>"
+   databricks auth status
+   ```
+5. **Deploy and run.** 
+   ```bash
+   pip install databricks-sdk
+   python scripts/create_groups.py
    databricks bundle deploy -t dev
    databricks bundle run medallion -t dev
    ```
@@ -59,7 +71,7 @@ Bundle variables are deployment-time: pass --var on bundle deploy, not bundle ru
    and validate_tags reports "Tag validation passed: catalog, 3 schemas, 4 tables all correctly tagged."
 
 **Prod**: `databricks bundle deploy -t prod` only deploys; CI never runs the job in prod.
-The job was run once manually (`databricks bundle run medallion -t prod`), which created
+The job was run twice manually during testing (`databricks bundle run medallion -t prod`), which created
 `sheba_sandbox_prod`, applied `grants_prod.sql` (engineers: read-only; analysts: gold only)
 and produced the same 60 / 55 / 55 / 0 counts as dev.
 
@@ -124,15 +136,29 @@ extra, or mis-tagged.
   duration_seconds, rows_processed, simulated_dbu_cost), with
   `simulated_dbu_cost = duration_seconds / 3600 × 4` (an assumed 4 DBU/hour).
   This is a simulation because billing lags by about a day and has no per-run detail.
-- **Attribution limit:** only a small share of usage carries the job's tags
-  (the dashboard shows about 0.01 of 22.1 DBUs), likely because SQL tasks run on a shared
-  warehouse.
+- **Attribution limit:** only a small share of workspace usage carries the job's tags
+  (recent days: about 0.2–0.9 DBUs tagged out of 8–51 total), because the SQL tasks 
+  run on the shared Starter Warehouse, whose usage carries the warehouse's tags 
+  rather than the job's, and the untagged total also includes ad-hoc SQL editor queries. 
+  The job-tagged rows are the Python tasks' serverless compute and the storage rows, 
+  exactly what the cost-attribution chart shows.
 - **How this maps to enterprise billing:** in production, cost comes from
   `system.billing.usage` (DBUs per SKU and job tags in `custom_tags`) priced with
   `system.billing.list_prices`, plus cloud cost tags (for example AWS cost
   allocation tags) on infrastructure outside Databricks compute, joined by tag to
   get total cost per cost center. Here, only the per-run `simulated_dbu_cost` is
   simulated; the dashboard reads real usage data.
+- **Cost threshold alert:** an SQL alert (resources/finops_alert.yml) watches the 
+  telemetry table: hourly, it evaluates whether any run in the last 24 hours had a 
+  simulated cost above 0.25 DBUs (≈ a 4-minute run at the assumed 4 DBU/hour; 
+  normal runs are ~0.05) and flips to TRIGGERED. 
+  It deploys without an email subscriber, a subscriber must already exist in the target 
+  workspace or alert creation fails, so to receive notifications, add your address 
+  in the alert's UI.
+- **Note:** In a freshly deployed workspace, the dashboard shows null/empty charts until 
+  billing records land (about a day's lag). 
+  The dashboard populates itself once the account has accumulated usage; 
+  the query is SUM(usage_quantity), which is NULL over zero rows, not a failure.
 
 ## CI/CD Overview
 **GitHub Actions** validates pull requests, deploys dev on merge, and deploys prod on manual trigger.
@@ -160,6 +186,7 @@ shebabricks-dab-template/
 ├── databricks.yml
 ├── requirements-dev.txt
 ├── resources
+│   ├── finops_alert.yml
 │   ├── finops_dbu_usage_and_cost_attribution.dashboard.yml
 │   └── pipeline_job.yml
 ├── ruff.toml
