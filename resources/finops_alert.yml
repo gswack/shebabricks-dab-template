@@ -18,7 +18,4 @@ resources:
           value: 
             double_value: 0.25
         empty_result_state: "OK"               # no runs in 24h is not an error
-        notification:
-          subscriptions:
-            - user_email: ${var.alert_email}
           notify_on_ok: true                   # email me when it recovers
