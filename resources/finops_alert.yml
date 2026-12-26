@@ -18,4 +18,3 @@ resources:
           value: 
             double_value: 0.25
         empty_result_state: "OK"               # no runs in 24h is not an error
-          notify_on_ok: true                   # email me when it recovers
