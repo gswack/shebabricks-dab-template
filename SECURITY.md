@@ -35,7 +35,7 @@ privacy breach.
 ## Considered and rejected
 
 - **A narrower OAuth scope:** kept `all-apis`, since deployment uses jobs,
-  workspace, Unity Catalog and account SCIM APIs; I did not test narrower.
+  workspace, Unity Catalog, alerts and account SCIM APIs. I did not test narrower.
 - **Revoking CREATE CATALOG after setup:** would close catalog proliferation,
   but the job itself creates the catalog, so a reviewer's from-scratch run fails.
 - **Group-manager role instead of admin:** does not work, the
