@@ -115,16 +115,23 @@ extra, or mis-tagged.
   (/api/2.0/account/scim/v2/Groups); creating groups and assigning them to the workspace 
   requires an account or workspace admin, which is why the deployment SP carries the admin 
   entitlement.
-- **Deduplication uses the business key:** The CSV's two duplicates (V059, V060)
-  differ from V013 and V027 only in `visit_id`, so deduplicating on `visit_id`
-  left 57 rows. Silver deduplicates on (patient_id, department, visit_date,
-  status, domain, cost_center), giving 55.
+- **Silver cleans first, then deduplicates on the business key:** Cleaning drops 3
+  malformed rows (V050, whose date `2025-02-30` is impossible, and V051 and V052, which
+  have no `patient_id`), leaving 57. A dedup on `visit_id` alone would keep all 57,
+  because no `visit_id` repeats. The two rows the brief calls exact duplicates, V059 and
+  V060, match V013 and V027 in every column except `visit_id`. Silver therefore
+  deduplicates on (patient_id, department, visit_date, status, domain, cost_center),
+  keeping the lowest `visit_id`, which gives 55 distinct visits. A second pass still
+  guards `visit_id` uniqueness.
 - **Idempotency:** `IF NOT EXISTS`, repeatable grants and tags, and
   `CREATE OR REPLACE TABLE`, so re-runs keep the counts at 60/55/55.
 - **CLI pin:** CI on 0.287.0 didn't recognize `bundle.engine` and fell back to
   Terraform, whose download failed. CI is pinned to 1.32.0.
-- **sqlfluff layout rules are disabled:** because several files build statements
-  dynamically with `EXECUTE IMMEDIATE`.
+- **Selected sqlfluff layout rules are excluded (see .sqlfluff):** `.sqlfluff` excludes seven style rules (`LT01, LT02, LT05, LT08, LT09, AL03, RF04`:
+  spacing, indentation, line length, CTE blank lines, select layout, aliasing and
+  keyword-named columns). Parsing and all other rules still fail the PR check. The SQL uses
+  hand-aligned columns and `EXECUTE IMMEDIATE` strings the linter can't format-check, and  
+  reformatting it wasn't worth the effort.
 
 ## FinOps 
 - **Real billing:** `system.billing.usage` holds DBUs by SKU, and job tags appear in
